@@ -50,6 +50,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Provide gitignored dev endpoint stub for Metro
+        # env.ts statically require()s config/endpoint.{json,global.json,dev.json}
+        # for all three regions; endpoint.dev.json is gitignored, so a clean CI
+        # checkout lacks it and Metro fails to resolve the static require. Region
+        # is 'global' at runtime, so this stub's contents are never executed.
+        run: |
+          set -euo pipefail
+          test -f config/endpoint.dev.json || cp config/endpoint.json config/endpoint.dev.json
+          ls -la config/endpoint*.json
+
       - name: Expo prebuild (Android)
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
