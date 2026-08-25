@@ -1,0 +1,47 @@
+name: publish-apk-release
+
+# Lightweight job: does NOT rebuild. It downloads the already-built
+# cindy-visual-mock-apk artifact from the build run and publishes it as a public
+# GitHub Release asset, so it can be fetched by URL (e.g. by BrowserStack).
+
+on:
+  push:
+    branches: [publish-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN_ID: "32849190161"
+      TAG: "visual-mock-apk"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download APK artifact from the build run
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN_ID" -R "$GITHUB_REPOSITORY" -n cindy-visual-mock-apk -D dist
+          find dist -type f -name '*.apk' -print
+          test -n "$(find dist -type f -name '*.apk')"
+
+      - name: Publish as a GitHub Release
+        run: |
+          set -euo pipefail
+          apk="$(find dist -type f -name '*.apk' | head -n1)"
+          echo "APK: $apk ($(du -h "$apk" | cut -f1))"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$apk" -R "$GITHUB_REPOSITORY" \
+              --title "Cindy visual-mock APK (no-auth preview)" \
+              --notes "Standalone no-login build for on-device UI testing (visual-mock mode, region=global). Built on branch apk-visual-mock."
+          fi
+          echo "== public asset URL =="
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].url'
