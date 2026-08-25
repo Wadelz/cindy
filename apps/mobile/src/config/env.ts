@@ -144,8 +144,14 @@ export const DEV_LOGIN_ENABLED = resolveEnvFlag(
   process.env.EXPO_PUBLIC_XDT_DEV_LOGIN_ENABLED,
 );
 
+// NOTE: visual-mock is normally __DEV__-only. For a standalone no-auth preview
+// APK (browse every screen with mock data, no login/backend), an explicit
+// build-time flag EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK_FORCE=1 also unlocks it
+// in release bundles. Normal release builds (flag unset) are unaffected.
 export const MOBILE_VISUAL_MOCK_ENABLED =
-  __DEV__ && resolveEnvFlag(process.env.EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK);
+  (__DEV__ ||
+    resolveEnvFlag(process.env.EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK_FORCE)) &&
+  resolveEnvFlag(process.env.EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK);
 
 export const MOBILE_VISUAL_MOCK_REALDATA_URL = __DEV__
   ? process.env.EXPO_PUBLIC_CINDY_MOBILE_REALDATA_URL?.trim() || ''

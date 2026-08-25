@@ -1,0 +1,76 @@
+name: build-visual-mock-apk
+
+# Builds a standalone Android APK with the app's built-in visual-mock mode
+# force-enabled, so every screen can be browsed with mock data and no login.
+# Triggered by pushing to the apk-visual-mock branch (or run manually).
+
+on:
+  push:
+    branches: [apk-visual-mock]
+  workflow_dispatch:
+
+concurrency:
+  group: apk-visual-mock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK: "1"
+      EXPO_PUBLIC_CINDY_MOBILE_VISUAL_MOCK_FORCE: "1"
+      EXPO_PUBLIC_CINDY_AUTH_REGION: "global"
+      EXPO_NO_TELEMETRY: "1"
+      CI: "1"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5g -Dorg.gradle.daemon=false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.3
+          cache: pnpm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Expo prebuild (Android)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Gradle assembleRelease
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          apk="$(find apps/mobile/android/app/build/outputs/apk -name '*.apk' | head -n1)"
+          echo "Found APK: $apk"
+          mkdir -p dist
+          cp "$apk" "dist/Cindy-visual-mock.apk"
+          ls -la dist
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cindy-visual-mock-apk
+          path: dist/Cindy-visual-mock.apk
+          if-no-files-found: error
